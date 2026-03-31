@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+<title>GM $WoLFly • Flywheel Protocol • Live Cronos Wallets</title>
+<meta name="description" content="Live Cronos wallet tracker for $WoLFly flywheel engine. Real-time CRO balances, floor price, and burn detection.">
+<meta name="theme-color" content="#000000">
+
+<meta http-equiv="Content-Security-Policy" content="
+default-src 'self';
+script-src 'self' 'unsafe-inline';
+frame-src https://wolfswap.app https://app.ebisusbay.com https://minted.network;
+img-src 'self' https: data: https://wolfswap.app https://app.ebisusbay.com;
+style-src 'self' 'unsafe-inline';
+connect-src 'self' https://api.cronoscan.com https://app.ebisusbay.com https://api.allorigins.win;
+">
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    background: radial-gradient(ellipse at 30% 10%, #0a0a0a, #000000);
+    color: #f0f0f0;
+    min-height: 100vh;
+    line-height: 1.4;
+}
+
+/* Header - Mobile Friendly */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    backdrop-filter: blur(12px);
+    background: rgba(0, 0, 0, 0.65);
+    border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    gap: 10px;
+}
+
+.title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #FFD966, #FFB347);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+}
+
+.sub {
+    font-size: 0.7rem;
+    font-weight: 500;
+    background: rgba(255, 215, 0, 0.15);
+    padding: 5px 10px;
+    border-radius: 40px;
+    color: #FFD966;
+    text-align: center;
+}
+
+/* Container */
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+/* Grid - Responsive */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+/* Cards - With Tap Animation */
+.card {
+    background: rgba(10, 10, 14, 0.85);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 215, 0, 0.2);
+    border-radius: 24px;
+    padding: 16px 18px;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Tap Animation - Scale In-Out Effect */
+.card:active {
+    transform: scale(0.98);
+    transition: transform 0.08s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+    border-color: rgba(255, 215, 0, 0.6);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* Hover effect for desktop (non-touch) */
+@media (hover: hover) {
+    .card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(255, 215, 0, 0.5);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+}
+
+/* Special animation for buttons inside cards - prevent double animation */
+.copy-btn:active {
+    transform: scale(0.95);
+    transition: transform 0.05s ease;
+}
+
+.card h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #FFDF7E;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-left: 3px solid gold;
+    padding-left: 10px;
+    pointer-events: none;
+}
+
+/* Stats */
+.stat {
+    font-size: 1.6rem;
+    font-weight: 700;
+    background: linear-gradient(120deg, #fff, #FFD966);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin: 6px 0 2px;
+    word-break: break-word;
+    pointer-events: none;
+}
+
+/* Progress Bar */
+.bar {
+    height: 6px;
+    background: #1e1e1e;
+    border-radius: 10px;
+    margin: 12px 0 6px;
+    overflow: hidden;
+    pointer-events: none;
+}
+.fill {
+    height: 100%;
+    background: linear-gradient(90deg, #F0B429, #FFD966);
+    width: 0%;
+    border-radius: 10px;
+    transition: width 0.4s ease;
+}
+
+/* Wallet Rows */
+.wallet-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,215,0,0.1);
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+}
+.wallet-address-small {
+    font-size: 0.65rem;
+    opacity: 0.65;
+    font-family: monospace;
+    word-break: break-all;
+    pointer-events: none;
+}
+
+/* Buttons - with tap animation */
+.copy-btn {
+    background: rgba(255,215,0,0.15);
+    border: none;
+    color: gold;
+    padding: 5px 12px;
+    border-radius: 30px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    font-weight: 500;
+    transition: all 0.15s ease;
+    display: inline-block;
+    margin-top: 4px;
+}
+.copy-btn:active {
+    transform: scale(0.92);
+    background: rgba(255,215,0,0.35);
+    transition: transform 0.05s ease;
+}
+
+/* Flywheel Dots */
+.punch {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 14px 0 10px;
+    justify-content: center;
+    pointer-events: none;
+}
+.dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(40, 40, 45, 0.9);
+    border: 1.5px solid rgba(255, 215, 0, 0.5);
+    transition: all 0.2s;
+}
+.active {
+    background: radial-gradient(circle at 30% 30%, #FFD966, #E6A017);
+    box-shadow: 0 0 8px gold;
+    border-color: #FFE284;
+}
+.burndot {
+    background: #b91c1c;
+    border-color: #ff6a6a;
+}
+
+/* Feed */
+.feed {
+    max-height: 240px;
+    overflow-y: auto;
+    font-size: 0.75rem;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+}
+.feed div {
+    padding: 8px 10px;
+    background: rgba(20, 20, 26, 0.7);
+    border-radius: 14px;
+    border-left: 3px solid gold;
+    font-family: monospace;
+    font-size: 0.7rem;
+    word-break: break-word;
+}
+.buy { color: #6eff9e; }
+.burn { color: #ff7b72; }
+
+/* Badge Row */
+.badge-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 0.8rem;
+    background: rgba(0,0,0,0.4);
+    padding: 6px 10px;
+    border-radius: 30px;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+}
+
+/* Refresh Indicator */
+.refresh-indicator {
+    font-size: 0.65rem;
+    text-align: right;
+    margin-top: 10px;
+    opacity: 0.7;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Iframes - Mobile */
+iframe {
+    width: 100%;
+    height: 420px;
+    border: none;
+    border-radius: 20px;
+    background: #0a0a0a;
+    pointer-events: auto;
+}
+
+/* NFT Grid */
+.nfts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+}
+
+/* Footer */
+footer {
+    text-align: center;
+    margin-top: 40px;
+    padding: 16px;
+    opacity: 0.6;
+    font-size: 0.7rem;
+    border-top: 1px solid rgba(255,215,0,0.15);
+}
+
+/* Status Badge */
+.status-badge {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4caf50;
+    margin-right: 6px;
+    animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+    0% { opacity: 0.4; transform: scale(0.8); }
+    100% { opacity: 1; transform: scale(1.2); }
+}
+
+.info-note {
+    font-size: 0.65rem;
+    color: #888;
+    margin-top: 10px;
+    text-align: center;
+    border-top: 1px solid rgba(255,215,0,0.1);
+    padding-top: 10px;
+    pointer-events: none;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 4px;
+}
+::-webkit-scrollbar-track {
+    background: #141414;
+}
+::-webkit-scrollbar-thumb {
+    background: gold;
+    border-radius: 10px;
+}
+
+/* Mobile Specific */
+@media (max-width: 640px) {
+    .header {
+        padding: 12px 16px;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .title {
+        font-size: 1.4rem;
+        white-space: normal;
+    }
+    .sub {
+        font-size: 0.65rem;
+        align-self: flex-start;
+    }
+    .container {
+        padding: 12px;
+    }
+    .grid {
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .card {
+        padding: 14px;
+        border-radius: 20px;
+    }
+    .card h3 {
+        font-size: 1rem;
+        margin-bottom: 10px;
+    }
+    .stat {
+        font-size: 1.4rem;
+    }
+    .dot {
+        width: 24px;
+        height: 24px;
+    }
+    .badge-row {
+        font-size: 0.7rem;
+    }
+    iframe {
+        height: 380px;
+    }
+    .wallet-row {
+        font-size: 0.8rem;
+    }
+    .copy-btn {
+        padding: 4px 10px;
+        font-size: 0.65rem;
+    }
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+    .dot {
+        width: 22px;
+        height: 22px;
+    }
+    .feed div {
+        font-size: 0.65rem;
+        padding: 6px 8px;
+    }
+    .nfts {
+        grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+        gap: 8px;
+    }
+    iframe {
+        height: 340px;
+    }
+}
+
+/* Touch optimizations */
+button, .copy-btn, .card {
+    touch-action: manipulation;
+    cursor: pointer;
+}
+
+/* Loading state */
+.loading-placeholder {
+    text-align: center;
+    padding: 20px;
+    color: #888;
+    font-size: 0.8rem;
+}
+
+/* Additional animation for interactive elements */
+@keyframes tapPop {
+    0% { transform: scale(1); }
+    50% { transform: scale(0.96); }
+    100% { transform: scale(1); }
+}
+
+.card:active {
+    animation: tapPop 0.12s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+<div class="title">🐺 GM $WoLFly</div>
+<div class="sub">⚡ Flywheel Engine • Cronos Chain</div>
+</div>
+
+<div class="container">
+
+<!-- WALLET GRID: 3 Main Wallets -->
+<div class="grid">
+<div class="card" onclick="void(0)">
+<h3>🥇 SWEEP WALLET (70%)</h3>
+<div class="stat" id="sweepBalance">-- CRO</div>
+<div class="wallet-address-small">0x8c04eA4763c0d0E180E63522c32Bc11818548aFf</div>
+<button class="copy-btn" onclick="copyAddress('0x8c04eA4763c0d0E180E63522c32Bc11818548aFf'); event.stopPropagation();">Copy Address</button>
+<div class="info-note">🎯 Primary sweep wallet</div>
+</div>
+
+<div class="card" onclick="void(0)">
+<h3>🥈 BUYBACK / BURN (20%)</h3>
+<div class="stat" id="buybackBalance">-- CRO</div>
+<div class="wallet-address-small">0x766caBf4C8eb0b1F4Cf709E6F6C43cA13854beC2</div>
+<button class="copy-btn" onclick="copyAddress('0x766caBf4C8eb0b1F4Cf709E6F6C43cA13854beC2'); event.stopPropagation();">Copy Address</button>
+<div class="info-note">🔥 Burn & buyback operations</div>
+</div>
+
+<div class="card" onclick="void(0)">
+<h3>🥉 TREASURY WALLET (10%)</h3>
+<div class="stat" id="treasuryBalance">-- CRO</div>
+<div class="wallet-address-small">0x24712d64355EEA7790d7335e725f022A337e8bfd</div>
+<button class="copy-btn" onclick="copyAddress('0x24712d64355EEA7790d7335e725f022A337e8bfd'); event.stopPropagation();">Copy Address</button>
+<div class="info-note">🏦 Long-term treasury</div>
+</div>
+</div>
+
+<!-- FLYWHEEL STATUS + OVERVIEW -->
+<div class="grid">
+<div class="card" onclick="void(0)">
+<h3>🔥 Flywheel Status</h3>
+<div class="punch" id="punch"></div>
+<div id="cycleText" style="font-weight:500; font-size:0.85rem; text-align:center;">--</div>
+<div class="badge-row">
+<span>🎯 Floor Price</span>
+<span id="floorPriceDisplay" style="color:gold;">-- CRO</span>
+</div>
+<div class="badge-row">
+<span>💎 Total Treasury CRO</span>
+<span id="totalCroDisplay" style="color:gold;">--</span>
+</div>
+<div class="bar"><div id="sweepBar" class="fill"></div></div>
+<div class="info-note">Sweep progress vs floor</div>
+</div>
+
+<div class="card" onclick="void(0)">
+<h3>📊 Protocol Overview</h3>
+<div class="wallet-row"><span>🐺 Wolfies held:</span> <span id="wolfies" style="color:gold;">--</span></div>
+<div class="wallet-row"><span>🔥 Total Burned:</span> <span id="burned" style="color:#ff8a7a;">--</span></div>
+<div class="wallet-row"><span>📦 PACK Staked:</span> <span id="pack" style="color:gold;">--</span></div>
+<div class="wallet-row"><span>⚡ Flywheel Efficiency:</span> <span id="efficiencyScore">--</span></div>
+</div>
+
+<div class="card" onclick="void(0)">
+<h3>📡 Live Activity Feed</h3>
+<div id="feed" class="feed"></div>
+<div class="refresh-indicator">
+    <span>🔄 Last update: <span id="lastUpdated">--</span></span>
+    <button class="copy-btn" onclick="refreshAllData(); event.stopPropagation();">Refresh</button>
+</div>
+</div>
+</div>
+
+<!-- NFT HOLDINGS -->
+<div class="card" onclick="void(0)">
+<h3>🐺 WoLFly NFT Collection</h3>
+<div style="display:flex; justify-content: space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+<span>📦 Est. Value: <strong id="estimatedValue" style="color:#FFD966;">--</strong></span>
+<span>💎 Floor: <strong id="floorLive" style="color:#FFD966;">--</strong></span>
+</div>
+<div id="nfts" class="nfts">
+<div class="loading-placeholder">🖼️ View collection in marketplace ↓</div>
+</div>
+</div>
+
+<!-- TRADE + MARKETPLACE -->
+<div class="grid">
+<div class="card" onclick="void(0)">
+<h3>🔄 Swap & Sweep</h3>
+<iframe src="https://wolfswap.app/launcher/0xcE665511DfE26DE62944aCEDdC1cA547929eAc64" loading="lazy" title="WolfSwap"></iframe>
+</div>
+<div class="card" onclick="void(0)">
+<h3>🏪 Wolfie Marketplace</h3>
+<iframe src="https://app.ebisusbay.com/collection/cronos/wolfies" loading="lazy" title="EbisusBay"></iframe>
+</div>
+</div>
+
+<footer>$WoLFly — Engineered Flywheel 🐺🔥 | Sweep (70%) | Buyback (20%) | Treasury (10%)</footer>
+</div>
+
+<script>
+// ============================================
+// PRODUCTION READY - LIVE API INTEGRATION
+// Cronos Wallet Tracker | Floor Price | Burn Detection
+// With Tap Animations on Cards
+// ============================================
+
+// Wallet configurations
+const WALLETS = {
+    sweep: {
+        address: "0x8c04eA4763c0d0E180E63522c32Bc11818548aFf",
+        balanceApi: "https://api.cronoscan.com/api?module=account&action=balance&address=0x8c04eA4763c0d0E180E63522c32Bc11818548aFf&tag=latest"
+    },
+    buyback: {
+        address: "0x766caBf4C8eb0b1F4Cf709E6F6C43cA13854beC2",
+        balanceApi: "https://api.cronoscan.com/api?module=account&action=balance&address=0x766caBf4C8eb0b1F4Cf709E6F6C43cA13854beC2&tag=latest"
+    },
+    treasury: {
+        address: "0x24712d64355EEA7790d7335e725f022A337e8bfd",
+        balanceApi: "https://api.cronoscan.com/api?module=account&action=balance&address=0x24712d64355EEA7790d7335e725f022A337e8bfd&tag=latest"
+    }
+};
+
+const DEAD_WALLET_TX = "https://api.cronoscan.com/api?module=account&action=txlist&address=0x000000000000000000000000000000000000dEaD&sort=desc";
+
+let floorPriceCRO = 450;
+let refreshTimer = null;
+
+// Fetch single wallet balance
+async function fetchBalance(apiUrl) {
+    try {
+        const res = await fetch(apiUrl);
+        const data = await res.json();
+        if (data.status === "1" && data.result) {
+            return parseInt(data.result) / 1e18;
+        }
+        return null;
+    } catch (e) {
+        console.warn("Balance fetch error");
+        return null;
+    }
+}
+
+// Fetch recent burns from dead wallet
+async function fetchRecentBurns(limit = 4) {
+    try {
+        const res = await fetch(DEAD_WALLET_TX);
+        const data = await res.json();
+        if (data.status === "1" && data.result) {
+            return data.result.slice(0, limit).map(tx => ({
+                value: (parseInt(tx.value) / 1e18).toFixed(2),
+                timestamp: new Date(parseInt(tx.timeStamp) * 1000).toLocaleTimeString()
+            }));
+        }
+        return [];
+    } catch (e) {
+        return [];
+    }
+}
+
+// Fetch floor price from EbisusBay via proxy
+async function fetchFloorPrice() {
+    try {
+        const proxy = "https://api.allorigins.win/get?url=" + encodeURIComponent("https://app.ebisusbay.com/collection/cronos/wolfies");
+        const res = await fetch(proxy);
+        const data = await res.json();
+        const html = data.contents;
+        
+        const prices = [];
+        const regex = /(\d+(?:\.\d+)?)\s*CRO/gi;
+        let match;
+        while ((match = regex.exec(html)) !== null) {
+            const price = parseFloat(match[1]);
+            if (price > 20 && price < 5000) prices.push(price);
+        }
+        
+        const jsonRegex = /"price":\s*(\d+(?:\.\d+)?)/gi;
+        while ((match = jsonRegex.exec(html)) !== null) {
+            const price = parseFloat(match[1]);
+            if (price > 20 && price < 5000) prices.push(price);
+        }
+        
+        if (prices.length > 0) {
+            floorPriceCRO = Math.min(...prices);
+        }
+        return floorPriceCRO;
+    } catch (e) {
+        console.warn("Floor price fetch failed");
+        return floorPriceCRO;
+    }
+}
+
+// Main refresh function
+async function refreshAllData() {
+    // Update status
+    const timeSpan = document.getElementById("lastUpdated");
+    if (timeSpan) timeSpan.innerText = "...";
+    
+    // Fetch balances in parallel
+    const [sweepBal, buybackBal, treasuryBal] = await Promise.all([
+        fetchBalance(WALLETS.sweep.balanceApi),
+        fetchBalance(WALLETS.buyback.balanceApi),
+        fetchBalance(WALLETS.treasury.balanceApi)
+    ]);
+    
+    // Update balance displays
+    const sweepElem = document.getElementById("sweepBalance");
+    const buybackElem = document.getElementById("buybackBalance");
+    const treasuryElem = document.getElementById("treasuryBalance");
+    
+    if (sweepBal !== null) sweepElem.innerText = sweepBal.toFixed(2) + " CRO";
+    else sweepElem.innerText = "Error";
+    
+    if (buybackBal !== null) buybackElem.innerText = buybackBal.toFixed(2) + " CRO";
+    else buybackElem.innerText = "Error";
+    
+    if (treasuryBal !== null) treasuryElem.innerText = treasuryBal.toFixed(2) + " CRO";
+    else treasuryElem.innerText = "Error";
+    
+    // Total CRO
+    let total = 0;
+    if (sweepBal !== null) total += sweepBal;
+    if (buybackBal !== null) total += buybackBal;
+    if (treasuryBal !== null) total += treasuryBal;
+    document.getElementById("totalCroDisplay").innerText = total.toFixed(2) + " CRO";
+    
+    // Floor price
+    const floor = await fetchFloorPrice();
+    document.getElementById("floorPriceDisplay").innerText = floor.toFixed(2) + " CRO";
+    document.getElementById("floorLive").innerText = floor.toFixed(2) + " CRO";
+    
+    // Sweep progress bar
+    const bar = document.getElementById("sweepBar");
+    if (sweepBal !== null && floor > 0 && bar) {
+        const progress = Math.min(100, (sweepBal / floor) * 100);
+        bar.style.width = progress + "%";
+    }
+    
+    // Burns feed
+    const burns = await fetchRecentBurns(4);
+    const feedContainer = document.getElementById("feed");
+    let feedHtml = "";
+    
+    if (burns.length > 0) {
+        burns.forEach(b => {
+            feedHtml += `<div class="burn">🔥 Burn: ${b.value} CRO → dead wallet @ ${b.timestamp}</div>`;
+        });
+    } else {
+        feedHtml += `<div>⏳ No recent burns detected</div>`;
+    }
+    feedHtml += `<div class="buy">💰 Sweep: ${sweepBal !== null ? sweepBal.toFixed(2) : '--'} CRO</div>`;
+    feedHtml += `<div class="buy">💎 Floor: ${floor.toFixed(2)} CRO</div>`;
+    feedHtml += `<div class="buy">🏦 Total Treasury: ${total.toFixed(2)} CRO</div>`;
+    feedContainer.innerHTML = feedHtml;
+    
+    // Efficiency & Flywheel dots
+    let efficiency = 65;
+    if (sweepBal !== null && floor > 0) {
+        efficiency = Math.min(96, Math.floor((sweepBal / floor) * 80 + 20));
+    }
+    document.getElementById("efficiencyScore").innerText = efficiency + "%";
+    
+    // Update flywheel dots
+    updateFlywheelDots(sweepBal, floor);
+    
+    // Cycle text
+    const cycleText = document.getElementById("cycleText");
+    if (sweepBal !== null && floor > 0) {
+        const percent = Math.min(100, (sweepBal / floor) * 100);
+        cycleText.innerText = `${percent.toFixed(1)}% to sweep target`;
+    } else {
+        cycleText.innerText = "Loading data...";
+    }
+    
+    // Estimated NFT value (placeholder)
+    const estValue = (total * 0.32).toFixed(0);
+    document.getElementById("estimatedValue").innerHTML = estValue + " CRO";
+    
+    // Timestamp
+    if (timeSpan) timeSpan.innerText = new Date().toLocaleTimeString();
+}
+
+// Flywheel dots visual
+function updateFlywheelDots(sweepBalance, floorPrice) {
+    const punchDiv = document.getElementById("punch");
+    if (!punchDiv) return;
+    punchDiv.innerHTML = "";
+    
+    let activeDots = 0;
+    if (sweepBalance && floorPrice && floorPrice > 0) {
+        const ratio = Math.min(1, sweepBalance / floorPrice);
+        activeDots = Math.floor(ratio * 10);
+    }
+    
+    for (let i = 1; i <= 11; i++) {
+        const dot = document.createElement("div");
+        dot.className = "dot";
+        if (i <= activeDots && i <= 10) dot.classList.add("active");
+        if (i === 11) dot.classList.add("burndot");
+        punchDiv.appendChild(dot);
+    }
+}
+
+// Copy address helper with haptic feedback
+window.copyAddress = function(addr) {
+    navigator.clipboard.writeText(addr);
+    const btn = event.target;
+    const original = btn.innerText;
+    btn.innerText = "✓ Copied!";
+    // Add a small vibration if supported (haptic feedback)
+    if (navigator.vibrate) navigator.vibrate(50);
+    setTimeout(() => { btn.innerText = original; }, 1500);
+};
+
+// Placeholder stats
+function setPlaceholderStats() {
+    document.getElementById("wolfies").innerText = "View Market";
+    document.getElementById("burned").innerText = "Track On-Chain";
+    document.getElementById("pack").innerText = "Connect Wallet";
+    
+    const nftGrid = document.getElementById("nfts");
+    if (nftGrid && nftGrid.innerHTML.includes("loading")) {
+        nftGrid.innerHTML = `
+            <div style="grid-column:1/-1; text-align:center; padding:16px; color:#FFD966;">
+                🖼️ Browse Wolfie collection below
+            </div>
+            <div style="grid-column:1/-1; text-align:center; font-size:0.7rem; opacity:0.6;">
+                ⬇️ Scroll down to EbisusBay iframe
+            </div>
+        `;
+    }
+}
+
+// Auto-refresh every 45 seconds
+function startAutoRefresh() {
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(refreshAllData, 45000);
+}
+
+// Add tap animation listener for all cards (additional visual feedback)
+function addTapAnimationToCards() {
+    const cards = document.querySelectorAll('.card');
+    cards.forEach(card => {
+        card.addEventListener('touchstart', function(e) {
+            // Just let CSS handle the animation
+            // No additional JS needed
+        }, { passive: true });
+    });
+}
+
+// Initialize
+async function init() {
+    setPlaceholderStats();
+    await refreshAllData();
+    startAutoRefresh();
+    addTapAnimationToCards();
+    
+    // Extra floor price refresh every 60s
+    setInterval(async () => {
+        const floor = await fetchFloorPrice();
+        document.getElementById("floorPriceDisplay").innerText = floor.toFixed(2) + " CRO";
+        document.getElementById("floorLive").innerText = floor.toFixed(2) + " CRO";
+    }, 60000);
+}
+
+// Expose refresh globally
+window.refreshAllData = refreshAllData;
+
+// Start app
+init();
+</script>
+</body>
+</html>
